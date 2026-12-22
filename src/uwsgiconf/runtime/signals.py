@@ -192,6 +192,8 @@ def _get_signal_decorator(
         target: TypeTarget,
         checker: TaskChecker,
         params_hint: Any = None,
+        should_skip: Callable[[], bool] | None = None,
+        signal_callback: Callable | None = None,
 ):
 
     def decor(task_func: Callable):
@@ -206,22 +208,21 @@ def _get_signal_decorator(
         def task_func_wrapper(*args, **kwargs):
             """This will wrap an actual task function."""
 
-            if checker.needs_skip(task_func.__name__):
+            if checker.needs_skip(task_func.__name__) or (should_skip is not None and should_skip()):
                 return None
 
             args, kwargs = taskfunc_get_args(abilities=abilities, args=args, kwargs=kwargs)
             return task_func(*args, **kwargs)
 
         if target is None or isinstance(target, str | Mule | Farm):
-            out = Signal().register_handler(target=target, callback=callback)(task_func_wrapper)
+            return Signal().register_handler(target=target, callback=callback)(task_func_wrapper)
 
-        elif isinstance(target, Signal):
-            # Signal instance passed as target
-            out = target(task_func_wrapper)
+        if not isinstance(target, Signal):
+            raise ValueError("Unsupported target type given.")
 
-        else:
-            raise ValueError('Unsupported target type given.')
+        if signal_callback is None:
+            return target(task_func_wrapper)
 
-        return out
+        return target.register_handler(callback=signal_callback)(task_func_wrapper)
 
     return decor
