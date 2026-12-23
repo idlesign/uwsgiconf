@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from os import environ
 
 import freezegun
@@ -7,6 +8,7 @@ from uwsgiconf.exceptions import RuntimeConfigurationError
 from uwsgiconf.runtime.mules import Farm, Mule
 from uwsgiconf.runtime.scheduling import register_cron, register_timer, register_timer_ms, register_timer_rb
 from uwsgiconf.runtime.signals import REGISTERED_SIGNALS, Signal
+from uwsgiconf.settings import ENV_CRON_TZ
 
 
 def test_timers():
@@ -50,7 +52,8 @@ def test_timers():
 
 
 @freezegun.freeze_time('2025-02-05 15:00:00')
-def test_cron():
+def test_cron(monkeypatch):
+    monkeypatch.delenv(ENV_CRON_TZ, raising=False)
 
     results = []
 
@@ -86,6 +89,64 @@ def test_cron():
     not_runnable(0)
 
     assert results == ['fire1', 'fire2', 'runnable1', 'runnable2']
+
+
+@pytest.mark.parametrize(
+    ("tz", "hours_utc"),
+    [
+        ("Europe/Moscow", [7, 9, 11, 13, 15]),
+        ("UTC", [10, 12, 14, 16, 18]),
+        (None, [10, 12, 14, 16, 18]),
+    ],
+)
+def test_cron_range_timezone(monkeypatch, tz, hours_utc):
+    monkeypatch.setenv("TZ", "UTC")
+    monkeypatch.delenv(ENV_CRON_TZ, raising=False)
+
+    if tz is not None:
+        monkeypatch.setenv(ENV_CRON_TZ, tz)
+
+    results = []
+
+    @register_cron(hour="10-18/2", minute="0-0")
+    def run():
+        results.append(datetime.now(tz=timezone.utc))
+
+    start = datetime(2025, 2, 5, tzinfo=timezone.utc)
+
+    with freezegun.freeze_time(start) as clock:
+
+        for offset in range(24 * 60):
+            clock.move_to(start + timedelta(minutes=offset))
+            run()
+
+    assert results == [start + timedelta(hours=hour) for hour in hours_utc]
+
+
+@pytest.mark.parametrize(
+    ("tz", "rules", "at_utc", "expected"),
+    [
+        ("Europe/Moscow", {"day": "1-1"}, "2024-12-31T20:59+00:00", None),
+        ("Europe/Moscow", {"day": "1-1"}, "2024-12-31T21:00+00:00", "ran"),
+        ("UTC", {"day": "1-1"}, "2024-12-31T21:00+00:00", None),
+        ("Europe/Moscow", {"month": "1-1"}, "2024-12-31T21:00+00:00", "ran"),
+        ("UTC", {"month": "1-1"}, "2024-12-31T21:00+00:00", None),
+        ("Europe/Moscow", {"weekday": "0-0"}, "2025-02-08T21:00+00:00", "ran"),
+        ("UTC", {"weekday": "0-0"}, "2025-02-08T21:00+00:00", None),
+        ("Europe/Moscow", {"month": "2-2", "day": "29-29"}, "2024-02-28T21:00+00:00", "ran"),
+        ("UTC", {"month": "2-2", "day": "29-29"}, "2024-02-28T21:00+00:00", None),
+    ],
+)
+def test_cron_range_date(monkeypatch, tz, rules, at_utc, expected):
+    monkeypatch.setenv("TZ", "UTC")
+    monkeypatch.setenv(ENV_CRON_TZ, tz)
+
+    @register_cron(**rules)
+    def run():
+        return "ran"
+
+    with freezegun.freeze_time(at_utc):
+        assert run() == expected
 
 
 @freezegun.freeze_time('2025-02-05 15:00:00')

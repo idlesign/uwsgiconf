@@ -1,5 +1,4 @@
 import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -51,11 +50,8 @@ def test_uwsgi_run(monkeypatch, patch_project_dir, command_run, settings, tmpdir
     out, __ = capsys.readouterr()
     assert 'error-page-404 = replaceit/uwsgify/404.html' in out
 
-    with monkeypatch.context() as patch:
-        patch.setitem(sys.modules, "pyuwsgi", None)
-
-        with pytest.raises(ImportError, match="pyuwsgi"):
-            command_run('uwsgi_run', options={'embedded': True})
+    with pytest.raises(ImportError, match="No module named 'pyuwsgi"):
+        command_run('uwsgi_run', options={'embedded': True})
     out, __ = capsys.readouterr()
     assert 'static files' in out
 

@@ -1,5 +1,3 @@
-from zoneinfo import ZoneInfoNotFoundError
-
 import pytest
 
 from uwsgiconf.config import Section
@@ -96,25 +94,3 @@ def test_cron(assert_lines):
     ], Section().master_process.add_cron_task(
         'some', hour=2, minute=-10, weekday='1-3', harakiri=10, unique=True, legion='first'
     ))
-
-
-@pytest.mark.parametrize("tz", ["Europe/Moscow", "UTC"])
-def test_cron_timezone(assert_lines, tz):
-    section = Section().master_process.set_cron_timezone(tz)
-
-    assert_lines([
-        f"env = UWSGICONF_CRON_TZ={tz}",
-        f"hook-master-start = putenv:TZ={tz}\nhook-master-start = call:tzset",
-        "hook-post-fork = putenv:TZ=UTC\nhook-post-fork = call:tzset",
-        "hook-as-mule = putenv:TZ=UTC\nhook-as-mule = call:tzset",
-    ], section)
-
-
-def test_cron_timezone_invalid():
-    section = Section()
-    before = section.as_configuration().format(stamp=False)
-
-    with pytest.raises(ZoneInfoNotFoundError, match="Invalid/Zone"):
-        section.master_process.set_cron_timezone("Invalid/Zone")
-
-    assert section.as_configuration().format(stamp=False) == before
