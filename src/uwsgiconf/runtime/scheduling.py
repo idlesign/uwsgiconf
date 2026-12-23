@@ -1,9 +1,12 @@
 from collections.abc import Callable, Iterable
-from datetime import datetime, timezone
+from datetime import datetime
 from functools import partial
+from os import environ
+from zoneinfo import ZoneInfo
 
 from .. import uwsgi
 from ..exceptions import RuntimeConfigurationError
+from ..settings import ENV_CRON_TZ
 from ..typehints import Strint
 from .signals import TypeTarget, _get_signal_decorator
 from .task_utils import TaskChecker
@@ -153,7 +156,7 @@ def register_timer_ms(
 
 
 def __check_skip_task(task_name: str, check_funcs: Iterable[Callable[[datetime], bool]]) -> bool:
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=ZoneInfo(environ.get(ENV_CRON_TZ, "UTC")))
     return not all(func(now) for func in check_funcs)
 
 

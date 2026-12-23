@@ -1,6 +1,9 @@
 
+from zoneinfo import ZoneInfo
+
 from ..base import OptionsGroup
 from ..exceptions import ConfigurationError
+from ..settings import ENV_CRON_TZ
 from ..typehints import Pathlist, Strint, Strlist
 from ..utils import KeyValue
 
@@ -147,6 +150,21 @@ class MasterProcess(OptionsGroup):
         self.set_exit_events(reload=exit)
 
         return self._section
+
+    def set_cron_timezone(self, tz: str):
+        """Use the given time zone for cron schedules and UTC in workers and mules.
+
+        :param tz: IANA time zone name shared by all cron schedules in this instance.
+        """
+        ZoneInfo(tz)
+        section = self._section
+        section.env(ENV_CRON_TZ, tz)
+        main = section.main_process
+        main.set_hook("master-start", [f"putenv:TZ={tz}", "call:tzset"])
+        main.set_hook("post-fork", ["putenv:TZ=UTC", "call:tzset"])
+        main.set_hook("as-mule", ["putenv:TZ=UTC", "call:tzset"])
+
+        return section
 
     def add_cron_task(
             self,
