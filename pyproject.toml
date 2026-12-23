@@ -38,6 +38,7 @@ tests = [
     "pytest",
     "pytest-djangoapp>=1.6.0",
     "freezegun",
+    "pyuwsgi>=2.0.28",
 ]
 runtime = [
     "django",
