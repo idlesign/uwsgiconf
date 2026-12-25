@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from os import environ
 
 import freezegun
@@ -86,6 +87,59 @@ def test_cron():
     not_runnable(0)
 
     assert results == ['fire1', 'fire2', 'runnable1', 'runnable2']
+
+
+@pytest.mark.parametrize(
+    ("tz_offset", "hour", "hours_utc"),
+    [
+        (3, "10-18/2", [7, 9, 11, 13, 15]),
+        (0, "10-18/2", [10, 12, 14, 16, 18]),
+        (-5, "10-18/2", [15, 17, 19, 21, 23]),
+        (3, "10-10", [7]),
+        (0, "10-10", [10]),
+        (-5, "10-10", [15]),
+    ],
+)
+def test_cron_range_local_time(tz_offset: int, hour: str, hours_utc: list[int]) -> None:
+    results = []
+
+    @register_cron(hour=hour, minute="0-0")
+    def run() -> None:
+        results.append(now_utc)
+
+    start = datetime(2025, 2, 5)
+
+    with freezegun.freeze_time(start, tz_offset=tz_offset) as clock:
+
+        for offset in range(24 * 60):
+            now_utc = start + timedelta(minutes=offset)
+            clock.move_to(now_utc)
+            run()
+
+    assert results == [start + timedelta(hours=hour) for hour in hours_utc]
+
+
+@pytest.mark.parametrize(
+    ("tz_offset", "rules", "at_utc", "expected"),
+    [
+        (3, {"day": "1-1"}, "2024-12-31T20:59+00:00", None),
+        (3, {"day": "1-1"}, "2024-12-31T21:00+00:00", "ran"),
+        (0, {"day": "1-1"}, "2024-12-31T21:00+00:00", None),
+        (3, {"month": "1-1"}, "2024-12-31T21:00+00:00", "ran"),
+        (0, {"month": "1-1"}, "2024-12-31T21:00+00:00", None),
+        (3, {"weekday": "0-0"}, "2025-02-08T21:00+00:00", "ran"),
+        (0, {"weekday": "0-0"}, "2025-02-08T21:00+00:00", None),
+        (3, {"month": "2-2", "day": "29-29"}, "2024-02-28T21:00+00:00", "ran"),
+        (0, {"month": "2-2", "day": "29-29"}, "2024-02-28T21:00+00:00", None),
+    ],
+)
+def test_cron_range_date(tz_offset: int, rules: dict[str, str], at_utc: str, expected: str | None) -> None:
+    @register_cron(**rules)
+    def run() -> str:
+        return "ran"
+
+    with freezegun.freeze_time(at_utc, tz_offset=tz_offset):
+        assert run() == expected
 
 
 @freezegun.freeze_time('2025-02-05 15:00:00')

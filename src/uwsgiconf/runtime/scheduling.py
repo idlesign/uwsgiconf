@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable
-from datetime import datetime, timezone
+from datetime import datetime
 from functools import partial
 
 from .. import uwsgi
@@ -153,7 +153,7 @@ def register_timer_ms(
 
 
 def __check_skip_task(task_name: str, check_funcs: Iterable[Callable[[datetime], bool]]) -> bool:
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now()
     return not all(func(now) for func in check_funcs)
 
 
@@ -194,6 +194,8 @@ def register_cron(
 
         Keep in mind, that your actual function will be wrapped into another one, which will check
         whether it is time to call your function.
+        Ranges use the handler process's local time. Use the same time zone in the master
+        and handler processes to keep integer rules and string ranges consistent.
 
     :param weekday: Day of the week number. Defaults to `each`.
         0 - Sunday  1 - Monday  2 - Tuesday  3 - Wednesday
