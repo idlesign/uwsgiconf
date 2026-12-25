@@ -20,24 +20,12 @@ def do_something():
 from django.conf import settings
 
 tz = "Europe/Moscow"
-app_tz = settings.TIME_ZONE
 
-# Time zone for string ranges.
-section.env("UWSGICONF_CRON_TZ", tz, update_local=True)
-
-# Hooks use the cron time zone in the master and Django's time zone in workers and mules.
+# Hooks use the cron time zone in the master, workers and mules.
 main = section.main_process
 main.set_hook("master-start", [f"putenv:TZ={tz}", "call:tzset"])
-main.set_hook("post-fork", [f"putenv:TZ={app_tz}", "call:tzset"])
-main.set_hook("as-mule", [f"putenv:TZ={app_tz}", "call:tzset"])
-
-@register_cron(hour=13, minute=0)
-def run_daily():
-    """This will be run daily at 13:00 in the master's time zone."""
-
-@register_cron(hour="10-18/2", minute=0)
-def run_during_day():
-    """This will be run from 10:00 till 18:00 every 2 hours in the cron time zone."""
+main.set_hook("post-fork", [f"putenv:TZ={tz}", "call:tzset"])
+main.set_hook("as-mule", [f"putenv:TZ={tz}", "call:tzset"])
 ```
 
 ::: apidescribed: uwsgiconf.runtime.scheduling
