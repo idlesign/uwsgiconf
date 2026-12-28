@@ -54,21 +54,30 @@ task execution should be skipped. E.g. for temporary maintenance.
     See notes on `@task` and decorator below.
 
 
-## Using different timezones for cron definitions and in app
+## Cron time zone
 
-Add the following to your project's `uwsgicfg.py` after creating `section`:
+`uWSGI` evaluates integer cron rules using the master process's
+local time. String ranges are evaluated by `uwsgiconf` using
+the handler process's local time.
+
+To keep both consistent, use the same time zone across processes.
+
+For example, to schedule tasks in Moscow time while keeping
+Django's `TIME_ZONE = 'UTC'`, add the following to `uwsgicfg.py`:
 
 ```python
-from django.conf import settings
-
-tz = "Europe/Moscow"
-
-# Hooks use the cron time zone in the master, workers and mules.
+tz = 'Europe/Moscow'
 main = section.main_process
-main.set_hook("master-start", [f"putenv:TZ={tz}", "call:tzset"])
-main.set_hook("post-fork", [f"putenv:TZ={tz}", "call:tzset"])
-main.set_hook("as-mule", [f"putenv:TZ={tz}", "call:tzset"])
+
+for hook in ('master-start', 'post-fork', 'as-mule'):
+    main.set_hook(hook, [f'putenv:TZ={tz}', 'call:tzset'])
 ```
+
+!!! note
+    This changes the process's local time, affecting
+    other code relying on it, including `datetime.now()`.
+    It does not change Django's `TIME_ZONE` setting.
+
 
 ## Tools
 
