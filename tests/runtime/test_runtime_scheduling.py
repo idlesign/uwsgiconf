@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from os import environ
 
 import freezegun
@@ -107,7 +107,7 @@ def test_cron_range_local_time(tz_offset: int, hour: str, hours_utc: list[int]) 
     def run() -> None:
         results.append(now_utc)
 
-    start = datetime(2025, 2, 5)
+    start = datetime(2025, 2, 5, tzinfo=timezone.utc)
 
     with freezegun.freeze_time(start, tz_offset=tz_offset) as clock:
 

@@ -153,7 +153,7 @@ def register_timer_ms(
 
 
 def __check_skip_task(task_name: str, check_funcs: Iterable[Callable[[datetime], bool]]) -> bool:
-    now = datetime.now()
+    now = datetime.now()  # noqa: DTZ005 - Cron ranges use process local time.
     return not all(func(now) for func in check_funcs)
 
 

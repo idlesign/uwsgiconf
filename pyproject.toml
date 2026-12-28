@@ -35,6 +35,7 @@ linters = [
     "ruff==0.13.1",
 ]
 tests = [
+    "django",
     "pytest",
     "pytest-djangoapp>=1.6.0",
     "freezegun",
