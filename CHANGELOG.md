@@ -1,8 +1,7 @@
 # uwsgiconf changelog
 
-### Unreleased
-* !! Runtime. Cron string ranges now use local time instead of UTC,
-  consistently with native uWSGI cron rules (see #24).
+### v2.4.2 [2026-12-28]
+* !! Runtime. Cron string ranges now use local time instead of UTC, consistently with native uWSGI cron rules (see #24).
 
 ### v2.4.1 [2026-11-14]
 * ** uwsgi_stub function arguments are now positional-only as in the real uwsgi module (close #8).
