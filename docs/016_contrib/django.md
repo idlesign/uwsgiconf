@@ -54,6 +54,22 @@ task execution should be skipped. E.g. for temporary maintenance.
     See notes on `@task` and decorator below.
 
 
+## Using different timezones for cron definitions and in app
+
+Add the following to your project's `uwsgicfg.py` after creating `section`:
+
+```python
+from django.conf import settings
+
+tz = "Europe/Moscow"
+
+# Hooks use the cron time zone in the master, workers and mules.
+main = section.main_process
+main.set_hook("master-start", [f"putenv:TZ={tz}", "call:tzset"])
+main.set_hook("post-fork", [f"putenv:TZ={tz}", "call:tzset"])
+main.set_hook("as-mule", [f"putenv:TZ={tz}", "call:tzset"])
+```
+
 ## Tools
 
 ### Django cache
